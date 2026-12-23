@@ -36,7 +36,8 @@ nav a{text-decoration:none;min-height:44px;display:inline-flex;align-items:cente
 nav a:hover,nav a.now{color:var(--cream)}nav a.now:not(:first-child){box-shadow:inset 0 -3px var(--coral)}
 .hero{overflow-x:clip;min-height:calc(100svh - 60px);display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,4.5svh,56px);padding-block:clamp(16px,4svh,48px) clamp(28px,5svh,56px)}
 .hero h1{font:800 clamp(56px,15.5vw,230px)/1 "Funnel Display",sans-serif;letter-spacing:-.03em}
-#name{display:none;width:104.4%;margin-left:-2.2%;aspect-ratio:var(--ar,335/46);touch-action:pan-y}.lit #name{display:block}
+/* the plain name and the drawn name share one place: the plain one stays until the first drawing is ready */
+.both{display:grid;align-items:center}.both>*{grid-area:1/1}#name{width:104.4%;margin-left:-2.2%;aspect-ratio:var(--ar,335/46);touch-action:pan-y;opacity:0}.drawn #name{opacity:1}.drawn h1{opacity:0}@media(max-width:699px){#name{--ar:180/92}}
 .under{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px clamp(32px,7vw,110px);align-items:end}
 .lead{font-size:clamp(30px,3.7vw,52px);line-height:1.06;font-weight:600;max-width:17ch}
 .under p:not(.lead){margin:18px 0 26px;max-width:46ch}
@@ -50,7 +51,7 @@ input::placeholder,textarea::placeholder{color:var(--soft);opacity:1}
 </style>
 <nav aria-label="Main"><div class="wide"><a href="#top">Omar Ghilan</a><a href="#about">About</a><a href="#projects">Projects</a><a href="#path">Path</a><a href="#skills">Skills</a><a href="#contact">Contact</a></div></nav>
 <header class="hero"><div class="wide">
-<h1 id="h1">Omar Ghilan</h1><canvas id="name" aria-hidden="true"></canvas></div>
+<div class="both"><h1>Omar Ghilan</h1><canvas id="name" aria-hidden="true"></canvas></div></div>
 <div class="wide under"><div class="quiet"><p class="lead">I teach machines to read, see and predict.</p>
 <p>I’m a final-year master’s student in AI and Digital Computing. I’m looking for a <span class="nb">6-month</span> internship from February 2027, and I’m open to freelance work.</p>
 <div class="cta"><a class="btn on" href="#projects">See my projects</a><a class="btn" href="https://ogh04.github.io/CV-Omar-Ghilan-EN.pdf">CV in English</a><a class="btn" href="https://ogh04.github.io/CV-Omar-Ghilan-FR.pdf" lang="fr">CV en français</a></div></div>
@@ -330,8 +331,12 @@ function frame(T) {
   else if (!settled) { settled = look(8); show(); if (settled) finish() }
   if (tick % 2 || since < LAST) sky(T);
 }
+const burst = ms => { learn(ms); while (!look(50)); show(); document.body.classList.add('drawn') };
+// A slow computer gets a few longer steps at the start, so the name is readable after two or three seconds.
+let lastTick = 0;
+function rescue() { if (on && since < 200 && tick - lastTick < 15) burst(90); lastTick = tick }
 function finish() { $('#say').textContent = `Done: the network drew “${word}” with ${net.size.toLocaleString('en-US')} numbers. The points behind this page are its 96 neurons.${calm ? '' : matchMedia('(hover:hover)').matches ? ' Move over the name to see which ones answer.' : ' Touch the name to see which ones answer.'}` }
-function quietly() { const end = performance.now() + 40; while (performance.now() < end && since < 1200) { learn(10); if (since - measured >= 60 || !curve.length) { measured = since; while (!look(50)); } } if (since < 1200) setTimeout(quietly, 10); else { since = LAST; while (!look(50)); show(); sky(0); finish() } }
+function quietly() { const end = performance.now() + 40; while (performance.now() < end && since < 1200) { learn(10); if (since - measured >= 60 || !curve.length) { measured = since; while (!look(50)); } } if (since < 1200) setTimeout(quietly, 10); else { since = LAST; burst(0); sky(0); finish() } }
 function teach(w, first) {
   word = w; draw(w); since = 0; measured = 0; if (!first) { marks.push(step); if (marks.length > 6) marks.shift() }
   $('#say').textContent = w === 'Omar Ghilan' ? 'A small neural network is learning to draw my name in your browser, now. The points behind this page are its 96 neurons.' : `Now it learns “${w}”. It starts from what it already knew: this is called fine-tuning.`;
@@ -339,15 +344,15 @@ function teach(w, first) {
 }
 const ready = gl && shader();
 if (ready) document.fonts.load('800 40px "Funnel Display"').catch(() => 0).then(() => {
-  document.body.classList.add('lit'); $('#h1').className = 'sr'; scatter(); teach(word, true);
-  if (calm) $('#pause').hidden = true; else requestAnimationFrame(frame);
+  document.body.classList.add('lit'); scatter(); teach(word, true);
+  if (calm) $('#pause').hidden = true; else { burst(60); requestAnimationFrame(frame); setInterval(rescue, 500) }
   addEventListener('resize', () => { if (innerWidth !== wasW) { wasW = innerWidth; if (small() !== wasSmall) { wasSmall = small(); scatter(); teach(word) } } size(); show(); sky(performance.now()); plot() });
   for (const k of ['pointermove', 'pointerdown']) addEventListener(k, e => { px = e.clientX; py = e.clientY }, { passive: true }); document.documentElement.addEventListener('pointerleave', () => px = -1);
   $('#form').addEventListener('submit', e => { e.preventDefault(); const w = $('#word').value.trim().replace(/\s+/g, ' '); if (w) { if (!on) $('#pause').click(); teach(w); if (small()) cv.scrollIntoView({ block: 'center' }) } });
   $('#back').addEventListener('click', () => { if (!on) $('#pause').click(); $('#word').value = ''; teach('Omar Ghilan') });
   $('#pause').addEventListener('click', e => { on = !on; e.target.textContent = on ? 'Pause the motion' : 'Play the motion'; e.target.setAttribute('aria-pressed', !on); if (on) requestAnimationFrame(frame) });
 });
-else bg.remove();
+else { bg.remove(); cv.remove() }
 
 // ---- skills: each line goes from a project to a tool that it really uses
 const groups = { left: { 'Machine learning': 'PyTorch,TensorFlow,scikit-learn,Transfer learning,Federated learning,LSTM,GRU,Transformers', 'Computer vision': 'Image classification,Segmentation,Grad-CAM,OCR', 'Data': 'Kafka,Neo4j,Spark,Databricks,Airflow,AWS S3,Power BI,Pandas' }, right: { 'Language models': 'RAG,Embeddings,LangChain,LangGraph,Ollama,Prompt engineering', 'Development': 'Python,FastAPI,PostgreSQL,Qdrant,React,TypeScript,Docker' } };
